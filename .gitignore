@@ -1,0 +1,15 @@
+.local*
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+*.h5ad
+*.h5
+*.npz
+*.npy
+*.pt
+*.pth
+*.pkl
+*.log
