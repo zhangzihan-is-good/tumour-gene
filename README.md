@@ -1,72 +1,81 @@
 # tumour-gene
 
-Study a pair of tumour genes when existing patients have only targeted panel measurements. Plan measurements for a target effect, estimate patient outcomes and use the resulting interval to decide whether to recruit further patients.
+Study a pair of tumour genes when most patients were profiled with a targeted panel that lacks one or both genes. The toolkit tells you how many patients to profile for the pair, predicts the missing genes for the panel-only patients, gives the interval for co-expression or a group difference, and says whether more patients are needed.
 
 ## Workflow
 
 ```mermaid
-flowchart TD
-    M{"0. Do all M panel-only patients have both genes on the panel?"}
-    M -->|Yes| O["Compute observed q and c and request a measured-only interval"]
-    M -->|No| P["1. Plan recruitment using the paper cohorts"]
-    P -->|Use a pilot| V["2. Profile 6–24 patients, estimate v and revise the total"]
-    P -->|Skip pilot| A["3. Complete profiling and run the prespecified analysis once"]
-    V --> A
-    O --> E{"Can the interval be estimated?"}
-    A --> E
-    E -->|No| R["Report the reason returned by prediction_intervals"]
-    E -->|Yes| Z{"Does the interval include zero?"}
-    Z -->|No| C["Report the direction"]
-    Z -->|Yes| D{"Does the study aim to plan further recruitment?"}
-    D -->|No| F["Report the interval and the unresolved direction"]
-    D -->|Yes| N["4. Estimate further recruitment and the current detectable effect"]
+%%{init: {"themeVariables": {"fontSize": "12px"}, "flowchart": {"nodeSpacing": 15, "rankSpacing": 25, "padding": 6}}}%%
+flowchart LR
+    S{"Both genes<br/>on the panel?"} -->|No| P["1 Plan"]
+    P --> V["2 Pilot<br/>(optional)"] --> A["3 Profile and<br/>analyse once"]
+    P --> A
+    S -->|Yes| I{"4 Interval<br/>excludes zero?"}
+    A --> I
+    I -->|Yes| D["Report the<br/>direction"]
+    I -->|No| N["next_step:<br/>patients to add"]
 ```
 
-0. **Start with the M patients who already have panel measurements.** If both genes are on the panel, compute each eligible patient's joint detection fraction `q` and covariance `c`. Use all eligible patients for the interval, mark them measured, and pass `f=None` to `prediction_intervals`. Go to step 4 to interpret the result.
-1. **Plan.** Download the repository and open `calculator/index.html` locally, or call `additional_patients`. By default, both use the paper cohorts' prediction-error variance ratios ($v$).
-2. **Pilot (optional).** Fully profile 6–24 eligible patients, with at least three per group for a contrast. Estimate `pilot_v` with held-out predictions from the source you will use for planning. These patients count toward the revised total. The paper tested only a 12-patient pilot, and smaller pilots estimate $v$ less precisely. Supplementary Note 4 considered rule-sampled co-expression pairs with one gene on the panel and predictions from the panel model. For these pairs, the planned count was within a factor of 1.5 of the count required by the pair's own $v$ for **84%** with a pilot and **96%** without one. The pilot did little to improve planning in those cohorts. Its main use is for studies that differ substantially from the paper cohorts.
-3. **Profile and analyse once.** Fully measure the remaining patients up to the planned total. Run `draw_predictions`, optionally combine it with `xverse_predictions` using `average_predictions`, and use `prediction_intervals` for the conclusion. Run the prespecified analysis once.
-4. **Interpret the interval.** If the interval is unavailable, report its `reason`. If it excludes zero, report the direction. If it includes zero, report the inconclusive interval or, if the study aims to extend recruitment, call `next_step` for the additional count and the minimum effect detectable with the current patients. Repeated looks as patients accrue increase the error rate. Fix the additional count before recruitment, then analyse once more after all additional patients are measured.
+0. **Both genes on the panel.** Compute each patient's `q` and `c` with `patient_quantities`, mark all patients measured, call `prediction_intervals` with `f=None` and go to step 4.
+1. **Plan.** Open `calculator/index.html` in a browser, or call `additional_patients`, for the number of patients to profile for the pair.
+2. **Pilot (optional).** Profile 6–24 patients for the pair (at least three per group for a group difference), estimate `pilot_v` and replan. Pilot patients count toward the total. A pilot is most useful when your study differs from the cohorts behind the calculator.
+3. **Profile and analyse once.** Profile the remaining patients, predict the missing genes for all patients and compute the interval when all planned patients are measured.
+4. **Read the interval.** If it excludes zero, report the direction. If it includes zero, report it as inconclusive, or call `next_step` for the number of patients still to add, profile them and analyse once more.
 
-## Installation and examples
+## Installation
 
-Install with `python -m pip install .`. To include PyTorch for xVERSE, run `pip install ".[xverse]"`. Run the [quickstart](examples/quickstart.py) with `python examples/quickstart.py` for the workflow on synthetic counts, or run `python examples/calculator_only.py` for a short planning example. Both run offline by default. To include xVERSE in the quickstart, run `python examples/quickstart.py --xverse`. To run the standalone calculator offline, download the repository and open [calculator/index.html](calculator/index.html) in a local browser.
+```bash
+python -m pip install .
+python -m pip install ".[xverse]"     # optional: PyTorch for xVERSE
+python examples/quickstart.py          # whole workflow on synthetic counts; add --xverse for xVERSE
+python examples/calculator_only.py     # planning only
+```
 
-## Plan
+Everything runs offline except the first xVERSE call, which downloads the weights. [calculator/index.html](calculator/index.html) also works offline.
 
-Call `additional_patients(300, 40, "c", "one_missing")` to plan for a typical pair. Specify `effect` and between-patient `sd` to plan for your target. Choose `"c"` for co-expression or `"delta"` for a difference in joint detection between groups. For a difference, supply the two group SDs in contrast order and the first group's planned fraction (`group_share`). The case is `"both_present"`, `"one_missing"` or `"both_missing"`. Set `level` to 0.95 or 0.99 and `power` to 0.80, 0.90, 0.95 or 0.99.
-
-`N_req` is the fully measured reference requirement. `paper_rule_n` (also `n_M`) and `groups` give the paper-rule recruitment count and its allocation, subject to the design minima. `n_range` spans the reference targets or curves. `mde_at_paper_count` and `power_at_paper_count` check that allocation. When an effect and SDs are available, `power_checked_n` and `power_checked_groups` give the first feasible integer allocation reaching the selected power. Use these to plan recruitment to that power. A direct `n_req` alone provides a paper-rule count. `max_patients` counts new patients including the pilot. `cap_groups`, `mde_at_cap` and `power_at_cap` describe the exact cap allocation. `not_reachable_within_cap` means the design is expected to fall short of the selected power throughout that budget.
-
-For a difference, supply `existing_groups=(M1, M2)` in contrast order when the counts are known. With only a total, the calculator uses the planned share for existing patients, rounding group 1 to the nearest integer with ties up. Missing-gene designs need three additional and six eligible patients per group. A pilot's measured patients count toward both minima. For co-expression, a two-patient plan requires the measured-only interval. Cross-fitting a missing gene needs at least three measured patients.
-
-## Pilot
-
-Profile the panel and the pair in $n_p=6$–$24$ eligible patients. Use `patient_quantities` for observations and `draw_predictions` for held-out panel predictions. For a panel-only plan, use those predictions as `f`. For a joint plan, run frozen `xverse_predictions` with the panel available at deployment and average its predictions with the held-out panel predictions using `average_predictions`. Check the returned source for your target and use that same source when replanning. A `panel_unavailable` result needs to be resolved before estimating $v$. Pass the aligned patient vectors for one target to `v, t = pilot_v(y, f)`. For a difference, pass the group labels, ordered contrast and intended study `group_share`. Below 12 patients, leave-one-patient-out fitting gives $t=n_p-1$. At 12 or more, four folds give a nominal training size $t=3n_p/4$, which can be fractional.
-
-Replan with `additional_patients(..., pilot_v=v, pilot_n=n_p)`. The default `pilot_n` is 12. For a contrast the calculator assumes an even split, assigning an odd patient to group 1. Supply the actual `pilot_groups=(n1, n2)` for a different split, with at least three in each group. Subtract the patients already measured in each group from the selected allocation.
-
-## Profile and predict
-
-Fully measure the remaining additional patients. In each cell type, `patient_quantities` uses raw counts of at least one for detection and requires 30 cells per patient. Use `coexpression` for the equal-weight mean of patient covariances or `group_difference` for the difference between group means of joint detection. Call `draw_predictions` again with all measured patients as trainers and all enrolled patients as the prediction pool. Existing patients' off-panel counts may be `NaN`.
-
-For frozen, zero-shot xVERSE predictions, supply the same cell and patient axes and a name from the [tissue table](src/tumour_gene/_vendor/xverse/tissue_name_to_id_map.csv). Both predictors match cell types by exact string, including spaces and underscores. In ordinary use, the matrix needs only the `panel_genes` columns. They supply both the decoder inputs and the observed detections for measured endpoints. The adapter uses the rerun's HGNC lookup and accepts Ensembl IDs with or without version suffixes. It matches each target endpoint to an exact measured column name first, then to a unique column with the same Ensembl ID. Use an exact name to resolve ambiguous matches. The two endpoints must identify distinct genes. Panel genes that map to the same decoder position are omitted from the model input. Unmeasured model inputs are masked at −1.
-
-For the paper's panel-size experiment, pass the tested panel as `panel_genes` and the original immuno-oncology panel's measured endpoint columns as `measured_genes`. Include both sets of columns in `counts`. The optional `measured_genes` list defaults to `panel_genes` and specifies which endpoints use observed detection. Only `panel_genes` determine the decoder input and which cells have zero total panel counts.
+## 1. Plan
 
 ```python
-f_c_x, f_q_x = xverse_predictions(counts, genes, cell_patient, cell_type, panel_genes,
-                                  targets, patient_ids, tissue="lung")
-f_q, sources = average_predictions(f_q_panel, f_q_x, eligible, groups=groups, contrast=contrast)
+from tumour_gene import additional_patients
+plan = additional_patients(300, 40, "c", "one_missing")   # panel genes, existing patients, quantity, case
 ```
 
-Use the same procedure with the two `c` arrays for co-expression. The source is `panel+xverse` when both predictors cover every eligible patient in the analysis, or `panel` when only the panel predictions are complete. Use the returned source for planning. If no patients qualify or panel predictions are incomplete, the function returns the panel row with source `panel_unavailable` and warns which target rows need attention. Check eligibility, cell type labels and missing predictions before planning. xVERSE excludes cells with zero total panel counts. A missing off-panel prediction in any remaining cell of that type makes the corresponding patient's target unavailable. Apply the study's 30-cell eligibility mask when combining predictions and constructing intervals.
+- **Quantity:** `"c"` (co-expression) or `"delta"` (difference in joint detection between two groups).
+- **Case:** `"both_present"`, `"one_missing"` or `"both_missing"`.
+- **Target:** without `effect` and `sd` the plan is for a typical pair of the paper's cohorts. For a group difference give the two group SDs in contrast order, the first group's planned share `group_share`, and `existing_groups=(M1, M2)` if known.
+- **Options:** `source` (`"panel"` or `"panel+xverse"`), `cell_type`, `level` (0.95 or 0.99), `power` (0.80, 0.90, 0.95 or 0.99), and `max_patients`, the cap on new patients including the pilot.
 
-Pass `weights_path` for a local copy of the published checkpoint. Otherwise the first inference downloads 743,120,441 bytes to the per-user cache under `tumour_gene/xverse`. Both paths verify the published SHA-256. The default device is CUDA when available and CPU otherwise. Use `device="cpu"` or adjust `batch_size` (default 8) as needed.
+| Output | Meaning |
+| --- | --- |
+| `N_req` | Patients needed if every patient were profiled for the pair |
+| `paper_rule_n` (`n_M`), `groups` | Additional patients to profile and their split between groups |
+| `n_range` | Range over typical targets or over the quartiles of the reference curves |
+| `power_checked_n`, `power_checked_groups` | Smallest allocation that reaches the chosen power for your effect and SDs |
+| `mde_at_cap`, `power_at_cap` | Detectable effect and power within `max_patients`; `not_reachable_within_cap` marks a shortfall |
 
-### From cell records to an interval
+Predicting a missing gene needs at least three measured patients. A group difference with a missing gene needs at least three additional and six eligible patients per group; pilot patients count toward both.
 
-Here `cells` has one row per cell, with columns `patient_id`, `cell_type` and one nonnegative integer count column per gene. In this example gene `A` and all genes except `B` are on the panel. Existing patients can have missing counts for `B`. The patient table `patients` is indexed by unique patient ID and has columns `group` (clinical group A or B) and `fully_measured` (Boolean). The example estimates the tumour-cell group difference in joint detection of genes `A` and `B`.
+## 2. Pilot (optional)
+
+Profile the panel and the pair in 6–24 eligible patients. Get their outcomes with `patient_quantities` and held-out panel predictions with `draw_predictions`. To plan with panel+xVERSE, average those with `xverse_predictions` using `average_predictions` and plan with the source it returns. Then:
+
+```python
+v, t = pilot_v(y, f)            # group difference: add groups=, contrast= and group_share=
+plan = additional_patients(300, 40, "c", "one_missing", pilot_v=v, pilot_n=n_pilot)
+```
+
+For a group difference the pilot is taken as split evenly; pass `pilot_groups=(n1, n2)` otherwise, with at least three in each group. Subtract the pilot patients already profiled in each group from the returned allocation.
+
+## 3. Profile, predict and analyse
+
+Profile the remaining patients for the pair, then, in one cell type:
+
+- `patient_quantities` gives each patient's joint detection fraction `q` and covariance `c`. A gene is detected in a cell with at least one count; a patient needs 30 cells of the type.
+- `draw_predictions` predicts `c` and `q` for every patient from the panel, trained on the profiled patients. Existing patients' off-panel counts can be `NaN`.
+- `xverse_predictions` (optional) gives frozen, zero-shot xVERSE predictions from the same panel, and `average_predictions` averages them with the panel predictions.
+- `prediction_intervals` gives the estimate, interval and conclusion.
+
+The example below estimates the tumour-cell difference in joint detection of genes `A` and `B` between groups `A` and `B`. `cells` has one row per cell with `patient_id`, `cell_type` and one count column per gene, and `B` is not on the panel. `patients` is indexed by patient ID with columns `group` and `fully_measured`.
 
 ```python
 import pandas as pd
@@ -82,71 +91,83 @@ pair = patient_quantities(measured_ids, observed["patient_id"], observed["A"], o
 y = pd.Series(pair["q"], index=measured_ids).reindex(ids)
 genes = cells.columns.drop(["patient_id", "cell_type"])
 panel_genes = genes.drop("B")
-target = ("tumour", "A", "B")
-targets = [target]
-target_row = targets.index(target)
-prediction_patient_ids = ids
+targets = [("tumour", "A", "B")]
 f_c, f_q = draw_predictions(cells.loc[:, genes], genes, cells["patient_id"], cells["cell_type"],
-                            panel_genes, targets, prediction_patient_ids, ids[measured])
-f = pd.Series(f_q[target_row], index=prediction_patient_ids).reindex(ids)
+                            panel_genes, targets, ids, ids[measured])
+f = pd.Series(f_q[0], index=ids)
 interval = prediction_intervals(y, f, eligible, measured, groups=patients["group"],
                                 contrast=("A", "B"))
 ```
 
-Here `prediction_patient_ids` is the patient order passed to `draw_predictions`. For co-expression, use `pair["c"]` and the corresponding row of `f_c`, and omit both `groups` and `contrast`. With both genes present, mark all patients measured and pass `None` for predictions.
+For co-expression use `pair["c"]` and the matching row of `f_c`, without `groups` and `contrast`. Pass the training patients in random order: the held-out folds follow it.
 
-## Interval and conclusion
+**Adding xVERSE.**
 
-Pass measured outcomes `y`, predictions `f`, eligibility and measured masks to `prediction_intervals`. Use patient covariances for co-expression, or joint detection fractions with `groups` and an ordered `contrast` for a difference. Leave unmeasured outcomes as `NaN`. Read `estimate`, `lower`, `upper` and `conclusion` for each target. A positive or negative interval excludes zero. A target with incomplete predictions over its eligible study patients uses measured outcomes alone. For a contrast, each group needs six eligible patients. Each estimated mean needs at least two eligible measured patients. The `reason` field explains an unavailable interval.
+```python
+f_c_x, f_q_x = xverse_predictions(counts, genes, cell_patient, cell_type, panel_genes,
+                                  targets, patient_ids, tissue="lung")
+f_q, sources = average_predictions(f_q_panel, f_q_x, eligible, groups=groups, contrast=contrast)
+```
 
-## Add more patients?
+- **Inputs:** take `tissue` from the [tissue table](src/tumour_gene/_vendor/xverse/tissue_name_to_id_map.csv). `counts` needs only the panel genes; columns can be HGNC symbols or Ensembl IDs, with or without version. Cell types are matched to the targets by exact name.
+- **Weights:** pass `weights_path` for a local copy of the weights; otherwise the first call downloads them (743 MB, SHA-256 checked) to the user cache. It runs on CUDA when available; set `device` and `batch_size` to change this.
+- **Source:** the returned source is `panel+xverse` when both predictors cover every eligible patient and `panel` otherwise. It is `panel_unavailable` when the panel predictions are incomplete: check eligibility, cell-type labels and missing predictions before planning.
+- **Changing panel size:** to test a different panel, pass it as `panel_genes` and the genes measured on the original panel as `measured_genes`.
 
-Call `next_step(intervals.iloc[i], effect=target_effect, power=.8, max_patients=cap)` for one target. An interval excluding zero returns its direction. The `current_mde` uses the returned interval’s SE and degrees of freedom at the actual allocation. For an interval containing zero, specify a meaningful target effect. Omitting it uses the absolute observed estimate for exploratory planning. `prospective_method`, `v_used` and `prospective_mde_at_current_n` describe the planning estimator. Switching estimators after seeing an interval changes the conditions for inference. `paper_rule_n` gives the unlimited-population variance-equivalent count. `power_checked_n` (also `n_total`), `n_more` and `group_more` use the prospective power check, the existing allocation and the planned share. The cap includes everyone already fully measured. A powered design can still yield an interval containing zero. In a finite cohort, `group_remaining` counts unenrolled patients in each group, `N − M − n`. The check uses finite-population variances and can return `not_reachable_within_cohort`. The wrong-direction bound of $\alpha/2$ applies across repetitions of a single prespecified equal-tailed analysis. Repeated looks at accumulating data require a sequential design for the same guarantee.
+**Intervals.** Leave unmeasured outcomes as `NaN` and read `estimate`, `lower`, `upper` and `conclusion`; `reason` explains an unavailable interval. A target with incomplete predictions uses its measured patients alone. A group difference needs six eligible patients per group, and each mean needs two measured patients. For a finite cohort pass `population_size=N`, or `(N1, N2)` for a group difference. For many pairs profiled in the same patients, `pooled=True` with one `pool_labels` and one `gene_pairs` entry per target shares the variance across pairs; use one label per cohort, panel, cell type, case and prediction source.
 
-## Public functions
+## 4. Add more patients?
 
-Patient and target order follows the input. A target matrix has one row per target and one column per patient. All outcome and prediction matrices and eligibility, measurement and group vectors must share the same patient axis and order. Target-specific inputs must also share the target axis and order. Align labeled pandas inputs explicitly before calling. Unlabeled arrays are positional.
+```python
+step = next_step(intervals.iloc[i], effect=target_effect, power=0.8, max_patients=cap)
+```
 
-| Function | Inputs and result |
+If the interval excludes zero, `next_step` returns its direction. Otherwise it returns the patients still to add (`n_more`, `group_more`, total `n_total`) and `current_mde`, the smallest effect detectable with the patients you have. Give the smallest effect that matters as `effect`; without it the observed estimate is used. `max_patients` counts everyone fully profiled, including those already measured. In a finite cohort `group_remaining` gives the patients left in each group, and `not_reachable_within_cohort` marks a shortfall. Fix this number before recruiting and analyse once more when all are measured.
+
+## Functions
+
+All patient vectors and matrices share one patient order; matrices have one row per target. Pandas inputs are not realigned and unlabelled arrays are taken by position.
+
+| Function | Inputs → result |
 | --- | --- |
-| `additional_patients` | Panel size, existing count, quantity, case and optional design inputs → recruitment plan. |
-| `patient_quantities` | Patient IDs, cell-to-patient IDs and two count vectors for one cell type → cell counts, eligibility, marginal fractions, joint fraction `q` and covariance `c` per patient. |
-| `coexpression` | Patient covariances → mean over eligible patients. |
-| `group_difference` | Patient joint fractions, group labels and ordered contrast → first mean minus second mean. |
-| `draw_predictions` | Cell-by-gene counts, genes, cell patient IDs, cell types, panel genes, `(cell type, gene A, gene B)` triples, output IDs and training IDs → predicted `(c, q)` matrices. |
-| `xverse_predictions` | Panel counts, the same axes and targets, output IDs and tissue name → frozen target-by-patient `(c, q)` matrices. |
-| `average_predictions` | Aligned panel and external patient predictions → a prediction array and one source per target. Both predictors must cover all eligible patients in the analysis for that row to use the equal-weight average. |
-| `pilot_v` | Measured and held-out predicted values of one target in 6–24 patients → variance ratio and nominal training size `(v, t)`. |
-| `prediction_intervals` | Outcome and prediction vectors or matrices, Boolean eligible and measured masks → one row per target with bounds, SE, degrees of freedom, finite-cohort flag, group_N, group_M, group_n, prediction use, conclusion and `v_study`. |
-| `next_step` | One interval row, optional effect, power and cap → decision, direction, recruitment counts, current MDE and explanatory messages. |
+| `additional_patients` | Panel size, existing patients, quantity, case, optional design inputs → plan |
+| `patient_quantities` | Patient IDs, cell patient IDs, two count vectors of one cell type → per-patient `q`, `c`, margins and eligibility |
+| `coexpression` | Patient covariances → mean over eligible patients |
+| `group_difference` | Joint fractions, groups, ordered contrast → difference of group means |
+| `draw_predictions` | Cell counts, genes, cell patients and types, panel genes, `(cell type, gene A, gene B)` targets, output and training IDs → predicted `(c, q)` |
+| `xverse_predictions` | Panel counts, the same axes and targets, output IDs, tissue → xVERSE `(c, q)` |
+| `average_predictions` | Panel and xVERSE predictions → averaged predictions and one source per target |
+| `pilot_v` | Measured and held-out predicted values of one target → `(v, t)` |
+| `prediction_intervals` | Outcomes, predictions, eligible and measured masks → estimate, interval and conclusion per target |
+| `next_step` | One interval row, optional effect, power and cap → direction or patients to add, and current detectable effect |
 
-## How it works
+## Method
 
-For patient $i$, $q_i$ is the fraction of cells detecting both genes and $c_i=q_i-p_{A,i}p_{B,i}$, where the two margins are that patient's detection fractions. The targets are $c=\bar c$ over eligible patients and $\Delta=\bar q_1-\bar q_2$ over the two groups. Each outer fold fits one transformation to all cell types of the training patients using $\log(1+\mathrm{CP10K})$ with panel-only library sizes, training-cell standardization and up to 20 principal components. Ridge logistic regression predicts each missing gene with equal total cell weight per patient. Within each cell type, patient-grouped inner cross-validation selects the penalty on the transformed scores. Fitted probabilities are clipped to $[10^{-8},1-10^{-8}]$. Outer folds follow the supplied trainer order. The paper supplied a pre-randomized patient order. An on-panel partner contributes its observed detection as a feature and as its own detection indicator. Predicted $q_i$ averages the cellwise products of the two detection probabilities. Predicted $c_i$ subtracts the product of the patient margins. Each measured patient is held out once below 12 trainers, including draws of three or six. At 12 or more, four folds give the held-out predictions. All trainers contribute to the final fit for existing patients.
+For patient $i$, $q_i$ is the fraction of cells in which both genes are detected and $c_i=q_i-p_{A,i}\,p_{B,i}$, where $p_{A,i}$ and $p_{B,i}$ are the patient's detection fractions of the two genes. The targets are the mean of $c_i$ over eligible patients and the difference $\Delta$ of the mean $q_i$ between two groups.
 
-With $M$ eligible existing patients, $n$ eligible fully measured patients, predictions $f_i$ for all $K=M+n$, and measured residuals $r_i=Y_i-f_i$, the estimate and its default patient-population variance are
+**Panel model.** Cells are transformed by $\log(1+\mathrm{CP10K})$ over the panel genes, standardised and reduced to at most 20 principal components. Ridge logistic regression with equal total weight per patient predicts each missing gene, with the penalty chosen by patient-grouped cross-validation within each cell type. An on-panel partner enters with its observed detection. Profiled patients receive held-out predictions (leave one patient out below 12 training patients, four folds from 12), and existing patients receive predictions from all profiled patients.
 
-$$
-\hat\theta=\frac{1}{K}\sum_{i=1}^{K}f_i+\frac{1}{n}\sum_{i\text{ measured}}r_i,
+**Estimate and interval.** With $M$ existing patients, $n$ profiled patients, $K=M+n$, predictions $f_i$ for all patients and residuals $r_i=Y_i-f_i$ for the profiled ones,
+
+```math
+\hat\theta=\frac{1}{K}\sum_{i=1}^{K}f_i+\frac{1}{n}\sum_{i\ \mathrm{profiled}}r_i,
 \qquad
-\widehat V=\frac{s_Y^2}{K}+\left(\frac1n-\frac1K\right)s_r^2 .
-$$
+\widehat V=\frac{s_Y^2}{K}+\left(\frac1n-\frac1K\right)s_r^2 ,
+```
 
-Both sample variances use the measured patients and denominator $n-1$. For the paper's within-cohort evaluation, set `population_size=N` to the eligible cohort size. This replaces $1/K$ in the **outcome variance coefficient** with $1/K-1/N$. For a contrast supply `population_size=(N1, N2)`, the eligible sizes of the two groups. With measured outcomes alone, the variance is $s_Y^2/n$, or $(1/n-1/N)s_Y^2$ in a finite cohort. The interval is $\hat\theta\pm t_{1-\alpha/2,\nu}\sqrt{\widehat V}$ with $\nu=n-1$. For a difference, subtract the group estimates and add their variances. Its degrees of freedom are $(V_1+V_2)^2/[V_1^2/(n_1-1)+V_2^2/(n_2-1)]$.
+with both variances over the profiled patients. The interval is $\hat\theta\pm t_{1-\alpha/2,\,n-1}\sqrt{\widehat V}$. A group difference subtracts the group estimates, adds their variances and uses Welch degrees of freedom. With `population_size=N`, the coefficient $1/K$ of $s_Y^2$ becomes $1/K-1/N$.
 
-The default uses each pair’s own outcome and residual variances. For multiple pairs profiled in the same patients, set `pooled=True` and pass one `pool_labels` entry and one unordered `gene_pairs` entry per target. Use a common label only within a cohort, panel, cell type, case and prediction source. For each arm, let $a=1/K-1/N$ and $b=1/n-1/K$, with $1/N=0$ for the population estimand. Empirical Bayes shrinks $(a s_Y^2+b s_r^2)/(a+b)$ using other complete-prediction targets measured in the same patients, excluding every occurrence of the target’s unordered gene pair. The arm variance is the posterior variance times $a+b$. The t or Welch calculation uses the posterior arm degrees of freedom. Targets with incomplete predictions use their own measured-only variance and degrees of freedom. A fully measured finite cohort has zero sampling variance. `v_study` always uses the target's own sample variances.
+**Planning.** `N_req` is the smallest number of fully profiled patients with $|\theta|\ge(t_{1-\alpha/2}+z_{\mathrm{power}})\,\mathrm{SE}$. With a missing gene, the number of additional patients is the smallest $n$ with
 
-The calculator finds the smallest fully measured $N_{\rm req}$ satisfying $|\theta|\ge(t_{1-\alpha/2,\nu}+z_{\rm power})\,\mathrm{SE}(N_{\rm req})$. For $c$, $\mathrm{SE}(N)=s_Y/\sqrt N$. For $\Delta$, it allocates $N$ proportionally, rounds the first group to the nearest integer (ties up), and uses $\mathrm{SE}^2=s_1^2/N_1+s_2^2/N_2$ with Welch degrees of freedom. For a missing gene, the required additional count satisfies
+```math
+\frac{v}{n}+\frac{1-v}{M+n}\le\frac{1}{N_{\mathrm{req}}},
+```
 
-$$
-\frac{v}{n}+\frac{1-v}{M+n}\le\frac{1}{N_{\rm req}} .
-$$
-
-For $c$, $v=s_r^2/s_Y^2$. For $\Delta$, form the numerator and denominator separately as $s_1^2/p+s_2^2/(1-p)$ using the corresponding residual or outcome variances and group 1 share $p$. For a pilot, use the intended study share, including when the pilot has a different group allocation. For the final interval's `v_study`, `group_share` defaults to the eligible group fraction. The initial calculator uses reference curves for panel and training size. A pilot multiplies each reference curve by $v_{\rm pilot}/v_{\rm ref}(t)$ at its nominal training size $t=t(n_p)$. After profiling, `next_step` holds the measured $v$ fixed, clipped to $[0,1]$. At $v\ge1$, planning uses measured patients alone. For the power check, each group contributes $s_g^2[v/n_g+(1-v)/(M_g+n_g)]$ with its own measured degrees of freedom. The paper and current-interval MDE use the paper’s rounded $z_{0.8}=0.84$. The prospective power check uses the normal quantile at the selected power. When both genes are already on the panel, the single-group paper requirement before the interval minimum is $\max(0,N_{\rm req}-M)$.
+where $v=s_r^2/s_Y^2$ is the share of between-patient variance the predictions leave unexplained; for $\Delta$, each variance is combined over the groups as $s_1^2/p+s_2^2/(1-p)$ with first-group share $p$. With both genes on the panel, the number is $\max(0,N_{\mathrm{req}}-M)$. The calculator takes $v$ from reference curves over panel size and the number of training patients. A pilot of $n_p$ patients rescales the curve to its own $v$ at its training size, $n_p-1$ below 12 patients and $3n_p/4$ from 12. `next_step` uses the measured $v$, truncated to $[0,1]$.
 
 ## Data and models used in the paper
 
-This repository contains no raw patient-level or cell-level data and no model weights. Its three [reference tables](src/tumour_gene/data) hold training-size curves (`base_curves.csv`), panel-size multipliers (`panel_ratios.csv`) and target-level summaries (`typical_targets.csv`) giving target ID, cohort, panel, cell type, case, quantity, absolute effect and between-patient SDs (by group for a contrast).
+The repository holds no patient-level data and no model weights. Its [reference tables](src/tumour_gene/data) contain the training-size curves (`base_curves.csv`), panel-size multipliers (`panel_ratios.csv`) and the effects and between-patient SDs of the typical targets (`typical_targets.csv`).
 
 ### Cohorts
 
@@ -182,8 +203,6 @@ This repository contains no raw patient-level or cell-level data and no model we
 
 ## License
 
-This package is licensed under the GNU General Public License, version 3 or later (`GPL-3.0-or-later`). [Full license](LICENSE).
+GNU General Public License, version 3 or later ([LICENSE](LICENSE)).
 
-The bundled xVERSE model code is copyright © 2024 Xiaohui Jiang and Jichun Xie. Its source header grants GPL version 3 or later. Commercial users seeking alternative license terms may contact the upstream authors. The [xVERSE NOTICE](src/tumour_gene/_vendor/xverse/NOTICE) gives their exact wording, contact details, upstream revision and the changes made here.
-
-The xVERSE weights are downloaded separately from Hugging Face, where the model license is listed as `gpl-3.0`. [Xie-Lab/xVERSE weights](https://huggingface.co/Xie-Lab/xVERSE/tree/068921c1d14e3171f1ddce14003c59fe64f9684e).
+The bundled xVERSE code is copyright © 2024 Xiaohui Jiang and Jichun Xie, under GPL version 3 or later; for commercial licence terms, contact the authors (see the [xVERSE NOTICE](src/tumour_gene/_vendor/xverse/NOTICE)). The weights are downloaded from [Hugging Face](https://huggingface.co/Xie-Lab/xVERSE/tree/068921c1d14e3171f1ddce14003c59fe64f9684e), where they are listed as `gpl-3.0`.
