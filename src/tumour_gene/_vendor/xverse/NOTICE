@@ -1,0 +1,29 @@
+xVERSE
+
+Source: https://github.com/jichunxie/xVERSE_code
+Commit: e5162b469efe090cea2b72f0c1000e214e5378aa
+Copyright (C) 2024 Xiaohui Jiang and Jichun Xie.
+The model source grants GPL version 3 or, at your option, any later version.
+The accompanying LICENSE is the verbatim upstream license.
+
+Changes for tumour-gene (2026-12-27)
+1. Extracted the model classes from main/utils_model.py. Removed the loss,
+   training, evaluation, data loading and sampling utilities and their imports.
+   The model layers, forward computation and upstream copyright notice are retained.
+2. Copied main/ensg_keys_high_quality.txt and main/tissue_name_to_id_map.csv
+   unchanged for the model gene axis and tissue IDs.
+3. Generated hgnc_to_ensembl.csv from the paper rerun's final HGNC dictionary.
+   Following code/r23_dispatch.py, start with vc01/supp4/symbols.json (hgnc)
+   and overwrite matching keys with vc01/symbols.json (hgnc). The resulting
+   symbol-to-Ensembl table is sorted by symbol and supplied by tumour-gene.
+4. Added a separate tumour-gene adapter in ../../xverse.py for checkpoint
+   retrieval and verification, panel mapping, frozen inference and patient
+   aggregation. The checkpoint is distributed separately by Xie-Lab.
+
+The upstream README states:
+
+> **Commercial Use**: This software is free for non-commercial use. For commercial use, please contact the authors to obtain a separate license:
+> *   **Jichun Xie**: [jichun.xie@duke.edu](mailto:jichun.xie@duke.edu)
+> *   **Xiaohui Jiang**: [x.jiang@duke.edu](mailto:x.jiang@duke.edu)
+
+Commercial users seeking alternative terms may contact the upstream authors.
