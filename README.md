@@ -1,20 +1,25 @@
-# tumour-gene
+<div align="center">
 
-Study a pair of tumour genes when most patients were profiled with a targeted panel that lacks one or both genes. The toolkit tells you how many patients to profile for the pair, predicts the missing genes for the panel-only patients, gives the interval for co-expression or a group difference, and says whether more patients are needed.
+# Panel to Pair
+
+**How many more patients does a tumour gene-pair study need?**
+
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2F6EB5)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-2F6EB5?logo=python&logoColor=white)](pyproject.toml)
+[![Calculator works offline](https://img.shields.io/badge/calculator-works%20offline-2A9D8F)](calculator/index.html)
+[![Virtual cell: xVERSE](https://img.shields.io/badge/virtual%20cell-xVERSE-7B5EA7)](src/tumour_gene/xverse.py)
+
+<img src="docs/banner.svg" width="100%" alt="Patients profiled with a panel, a few profiled for the gene pair, the missing gene predicted for the rest, and the interval narrowing until it excludes zero">
+
+[Workflow](#workflow) · [Installation](#installation) · [Plan](#1-plan) · [Pilot](#2-pilot-optional) · [Analyse](#3-profile-predict-and-analyse) · [Add patients](#4-add-more-patients) · [Method](#method)
+
+</div>
+
+In many tumour studies, most patients were profiled with a targeted panel that lacks one or both genes of the pair of interest. Panel to Pair tells you how many patients to profile for the pair, predicts the missing genes for the panel-only patients, gives the interval for co-expression or a group difference, and says whether more patients are needed. The Python package is `tumour_gene`.
 
 ## Workflow
 
-```mermaid
-%%{init: {"themeVariables": {"fontSize": "12px"}, "flowchart": {"nodeSpacing": 15, "rankSpacing": 25, "padding": 6}}}%%
-flowchart LR
-    S{"Both genes<br/>on the panel?"} -->|No| P["1 Plan"]
-    P --> V["2 Pilot<br/>(optional)"] --> A["3 Profile and<br/>analyse once"]
-    P --> A
-    S -->|Yes| I{"4 Interval<br/>excludes zero?"}
-    A --> I
-    I -->|Yes| D["Report the<br/>direction"]
-    I -->|No| N["next_step:<br/>patients to add"]
-```
+<p align="center"><img src="docs/workflow.svg" width="100%" alt="Workflow: 1 plan, 2 optional pilot, 3 analyse once, 4 read the interval; if it includes zero, next_step gives the patients to add and the analysis is repeated once"></p>
 
 0. **Both genes on the panel.** Compute each patient's `q` and `c` with `patient_quantities`, mark all patients measured, call `prediction_intervals` with `f=None` and go to step 4.
 1. **Plan.** Open `calculator/index.html` in a browser, or call `additional_patients`, for the number of patients to profile for the pair.

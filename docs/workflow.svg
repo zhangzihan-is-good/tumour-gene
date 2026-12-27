@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 196" width="900" height="196" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Workflow: 1 plan, 2 optional pilot, 3 analyse once, 4 read the interval; if it includes zero, next_step gives the patients to add">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#9AA5B1"/></marker></defs>
+<rect x="1" y="1" width="898" height="194" rx="14" fill="#FFFFFF" stroke="#E1E7EF"/>
+<rect x="20" y="50" width="150" height="60" rx="10" fill="#EEF4FB" stroke="#2F6EB5" stroke-width="1.8"/><text x="95.0" y="77.0" text-anchor="middle" font-size="15" font-weight="600" fill="#17324D">1 · Plan</text><text x="95.0" y="96.0" text-anchor="middle" font-size="12" fill="#52606D">patients to profile</text>
+<rect x="196" y="50" width="150" height="60" rx="10" fill="#EEF4FB" stroke="#2F6EB5" stroke-width="1.8" stroke-dasharray="6 4"/><text x="271.0" y="77.0" text-anchor="middle" font-size="15" font-weight="600" fill="#17324D">2 · Pilot</text><text x="271.0" y="96.0" text-anchor="middle" font-size="12" fill="#52606D">optional, 6–24 patients</text>
+<rect x="372" y="50" width="150" height="60" rx="10" fill="#EEF4FB" stroke="#2F6EB5" stroke-width="1.8"/><text x="447.0" y="77.0" text-anchor="middle" font-size="15" font-weight="600" fill="#17324D">3 · Analyse once</text><text x="447.0" y="96.0" text-anchor="middle" font-size="12" fill="#52606D">all planned profiled</text>
+<rect x="548" y="50" width="150" height="60" rx="10" fill="#EEF4FB" stroke="#2F6EB5" stroke-width="1.8"/><text x="623.0" y="77.0" text-anchor="middle" font-size="15" font-weight="600" fill="#17324D">4 · Interval</text><text x="623.0" y="96.0" text-anchor="middle" font-size="12" fill="#52606D">does it exclude 0?</text>
+<line x1="172" y1="80.0" x2="192" y2="80.0" stroke="#9AA5B1" stroke-width="2" marker-end="url(#a)"/>
+<line x1="348" y1="80.0" x2="368" y2="80.0" stroke="#9AA5B1" stroke-width="2" marker-end="url(#a)"/>
+<line x1="524" y1="80.0" x2="544" y2="80.0" stroke="#9AA5B1" stroke-width="2" marker-end="url(#a)"/>
+<rect x="734" y="14" width="150" height="52" rx="10" fill="#E8F5F3" stroke="#2A9D8F" stroke-width="1.8"/><text x="809.0" y="37.0" text-anchor="middle" font-size="15" font-weight="600" fill="#17324D">Excludes 0</text><text x="809.0" y="56.0" text-anchor="middle" font-size="12" fill="#52606D">report the direction</text>
+<rect x="734" y="98" width="150" height="52" rx="10" fill="#F2EDF9" stroke="#7B5EA7" stroke-width="1.8"/><text x="809.0" y="121.0" text-anchor="middle" font-size="15" font-weight="600" fill="#17324D">Includes 0</text><text x="809.0" y="140.0" text-anchor="middle" font-size="12" fill="#52606D">next_step: add patients</text>
+<path d="M700 72 C 712 72, 712 40, 730 40" fill="none" stroke="#9AA5B1" stroke-width="2" marker-end="url(#a)"/>
+<path d="M700 88 C 712 88, 712 124, 730 124" fill="none" stroke="#9AA5B1" stroke-width="2" marker-end="url(#a)"/>
+<path d="M809.0 152 V 178 H 447.0 V 115" fill="none" stroke="#7B5EA7" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="628.0" y="172" text-anchor="middle" font-size="12" fill="#7B5EA7">profile them, analyse once more</text>
+<text x="20" y="30" font-size="12" fill="#52606D">Both genes already on the panel? Go straight to step 4.</text>
+</svg>
