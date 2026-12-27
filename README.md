@@ -2,8 +2,6 @@
 
 # Panel to Pair
 
-**How many more patients does a tumour gene-pair study need?**
-
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2F6EB5)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-2F6EB5?logo=python&logoColor=white)](pyproject.toml)
 [![Calculator works offline](https://img.shields.io/badge/calculator-works%20offline-2A9D8F)](calculator/index.html)
